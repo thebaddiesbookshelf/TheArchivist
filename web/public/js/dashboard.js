@@ -64,6 +64,9 @@ function renderCategories() {
           <div class="category-description">${cat.description || 'No description'}</div>
         </div>
       </div>
+      <button class="btn-icon btn-edit" onclick="toggleClaimability('categories', '${cat._id}', ${cat.claimable === false})">
+        ${cat.claimable === false ? 'Claims: OFF' : 'Claims: ON'}
+      </button>
       <button class="btn-icon btn-delete" onclick="deleteCategory('${cat._id}')">Delete</button>
     </div>
   `).join('');
@@ -103,6 +106,9 @@ function renderBadges() {
       <div class="badge-category">${badge.category.emoji || '🏆'} ${badge.category.name}</div>
       <p class="badge-description">${badge.description}</p>
       <div class="badge-actions">
+        <button class="btn-icon btn-edit" onclick="toggleClaimability('badges', '${badge._id}', ${badge.claimable === false})">
+          ${badge.claimable === false ? 'Claims: OFF' : badge.category.claimable === false ? 'Claims: Category Closed' : 'Claims: ON'}
+        </button>
         <button class="btn-icon btn-edit" onclick="editBadge('${badge._id}')">Edit</button>
         <button class="btn-icon btn-delete" onclick="deleteBadge('${badge._id}')">Delete</button>
       </div>
@@ -306,3 +312,33 @@ window.addEventListener('click', (e) => {
   }
 });
 
+
+
+async function toggleClaimability(type, id, claimable) {
+  const action = claimable ? 'enable' : 'disable';
+
+  if (!confirm(`Are you sure you want to ${action} claims for this item?`)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/${type}/${id}/claimable`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ claimable })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to update claims');
+    }
+
+    await loadCategories();
+    await loadBadges();
+
+    showToast('Claim settings updated!', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}

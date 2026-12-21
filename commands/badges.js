@@ -1,3 +1,4 @@
+const { embedToPanel } = require('../utils/imagePanels');
 const {
   SlashCommandBuilder,
   EmbedBuilder,
@@ -62,7 +63,7 @@ module.exports = {
   },
 
   async execute(interaction) {
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: 64 });
 
     const startingCategory =
       interaction.options.getString('category');
@@ -342,14 +343,30 @@ module.exports = {
       const firstPage =
         await createPage(currentPage);
 
+      const renderPage = (page, controls = true) => {
+        const payload = embedToPanel(
+          page.embed,
+          page.attachment.name
+        );
+
+        if (controls) {
+          payload.components[0].addActionRowComponents(
+            page.navigationRow,
+            page.categoryRow
+          );
+        }
+
+        return payload;
+      };
+
+      let lastPage = firstPage;
+      let busy = false;
+      let closed = false;
+
       const message =
         await interaction.editReply({
-          embeds: [firstPage.embed],
-          files: [firstPage.attachment],
-          components: [
-            firstPage.navigationRow,
-            firstPage.categoryRow
-          ]
+          ...renderPage(firstPage),
+          files: [firstPage.attachment]
         });
 
       const collector =
@@ -376,13 +393,31 @@ module.exports = {
             componentInteraction.customId ===
             'librarycard_done'
           ) {
-            await componentInteraction.update({
-              components: []
-            });
+            if (busy) {
+              return componentInteraction.reply({
+                content: 'Please wait for the current page to finish loading.',
+                flags: 64
+              });
+            }
+
+            closed = true;
+            await componentInteraction.update(renderPage(lastPage, false));
 
             collector.stop('done');
             return;
           }
+
+          if (closed || busy) {
+            return componentInteraction.reply({
+              content: 'Please wait for the current page to finish loading.',
+              flags: 64
+            });
+          }
+
+          busy = true;
+
+          try {
+            await componentInteraction.deferUpdate();
 
           if (
             componentInteraction.customId ===
@@ -431,15 +466,23 @@ module.exports = {
           const updatedPage =
             await createPage(currentPage);
 
-          await componentInteraction.update({
-            embeds: [updatedPage.embed],
+          await interaction.editReply({
+            ...renderPage(updatedPage, !closed),
             files: [updatedPage.attachment],
-            attachments: [],
-            components: [
-              updatedPage.navigationRow,
-              updatedPage.categoryRow
-            ]
+            attachments: []
           });
+
+          lastPage = updatedPage;
+
+          } catch (pageError) {
+            console.error('Badge page update failed:', pageError);
+            await componentInteraction.followUp({
+              content: 'Unable to load this page. Please try again.',
+              flags: 64
+            }).catch(() => {});
+          } finally {
+            busy = false;
+          }
         }
       );
 
@@ -450,11 +493,13 @@ module.exports = {
             return;
           }
 
-          await message
-            .edit({
-              components: []
-            })
-            .catch(() => {});
+          closed = true;
+
+          if (!busy) {
+            await interaction.editReply(
+              renderPage(lastPage, false)
+            ).catch(() => {});
+          }
         }
       );
     } catch (error) {

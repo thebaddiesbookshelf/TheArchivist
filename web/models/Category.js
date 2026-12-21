@@ -17,6 +17,10 @@ const categorySchema = new mongoose.Schema({
     type: String,
     default: '🏆'
   },
+  claimable: {
+    type: Boolean,
+    default: true
+  },
   createdAt: {
     type: Date,
     default: Date.now

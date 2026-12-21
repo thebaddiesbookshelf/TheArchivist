@@ -1,3 +1,4 @@
+const { embedToPanel } = require('../utils/imagePanels');
 const {
   SlashCommandBuilder,
   EmbedBuilder,
@@ -13,40 +14,41 @@ module.exports = {
     .setDescription('View the top badge collectors in The Baddies Bookshelf.'),
 
   async execute(interaction) {
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: 64 });
 
     try {
-      const badgeData = await UserBadge.find({
-        guildId: interaction.guild.id
-      }).lean();
+      const leaderboard = await UserBadge.aggregate([
+        {
+          $match: {
+            guildId: interaction.guild.id
+          }
+        },
+        {
+          $group: {
+            _id: '$userId',
+            badgeCount: { $sum: 1 }
+          }
+        },
+        {
+          $sort: {
+            badgeCount: -1,
+            _id: 1
+          }
+        },
+        {
+          $project: {
+            _id: 0,
+            userId: '$_id',
+            badgeCount: 1
+          }
+        }
+      ]);
 
-      if (!badgeData.length) {
+      if (!leaderboard.length) {
         return interaction.editReply({
           content: 'No badges have been awarded yet.'
         });
       }
-
-      const counts = new Map();
-
-      for (const badge of badgeData) {
-        counts.set(
-          badge.userId,
-          (counts.get(badge.userId) || 0) + 1
-        );
-      }
-
-      const leaderboard = [...counts.entries()]
-        .map(([userId, badgeCount]) => ({
-          userId,
-          badgeCount
-        }))
-        .sort((a, b) => {
-          if (b.badgeCount !== a.badgeCount) {
-            return b.badgeCount - a.badgeCount;
-          }
-
-          return a.userId.localeCompare(b.userId);
-        });
 
       const topTen = leaderboard.slice(0, 10);
 
@@ -56,7 +58,7 @@ module.exports = {
         ) + 1;
 
       const userBadgeCount =
-        counts.get(interaction.user.id) || 0;
+        leaderboard.find(entry => entry.userId === interaction.user.id)?.badgeCount || 0;
                     const leaderboardData = await Promise.all(
         topTen.map(async (entry, index) => {
           let username = 'Unknown User';
@@ -97,7 +99,7 @@ module.exports = {
       });
 
       const embed = new EmbedBuilder()
-        .setColor('#F45AA5')
+        .setColor('#FF1493')
         .setTitle('౨ৎ Badge Leaderboard')
         .setDescription(
           'The current top badge collectors in **The Baddies Bookshelf**.'
@@ -107,7 +109,7 @@ module.exports = {
         .setTimestamp();
 
       await interaction.editReply({
-        embeds: [embed],
+        ...embedToPanel(embed, attachment.name),
         files: [attachment]
       });
           } catch (error) {

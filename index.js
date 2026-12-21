@@ -2,22 +2,7 @@ const { Client, GatewayIntentBits, Collection, REST, Routes } = require('discord
 const mongoose = require('mongoose');
 const fs = require('fs');
 const path = require('path');
-let config;
-
-if (process.env.NODE_ENV === 'production') {
-  config = {
-    token: process.env.DISCORD_TOKEN,
-    clientId: process.env.CLIENT_ID,
-    guildId: process.env.GUILD_ID,
-    mongoUri: process.env.MONGO_URI,
-    adminRoleId: process.env.ADMIN_ROLE_ID,
-    libraryCardChannelId: process.env.LIBRARY_CARD_CHANNEL_ID,
-    badgeLogThreadId: process.env.BADGE_LOG_THREAD_ID,
-    teamRoleId: process.env.TEAM_ROLE_ID
-  };
-} else {
-  config = require('./config.json');
-}
+const config = require('./utils/config');
 
 // Create client
 const client = new Client({
@@ -45,10 +30,7 @@ for (const file of commandFiles) {
   }
 }
 
-// Connect to MongoDB
-mongoose.connect(config.mongoUri)
-  .then(() => console.log('✅ Connected to MongoDB'))
-  .catch(err => console.error('❌ MongoDB connection error:', err));
+
 
 // Client ready event
 client.once('ready', async () => {
@@ -78,6 +60,70 @@ try {
 
 // Interaction handler
 client.on('interactionCreate', async interaction => {
+  if (
+    interaction.isButton() &&
+    interaction.customId.startsWith('badgepanel:')
+  ) {
+    try {
+      const {
+        handleBadgePanelInteraction
+      } = require('./interactions/badgePanelInteractions');
+
+      await handleBadgePanelInteraction(interaction);
+    } catch (error) {
+      console.error('Badge panel interaction failed:', error);
+
+      const response = {
+        content: 'The archives are temporarily unavailable. Please try again.',
+        flags: 64
+      };
+
+      try {
+        if (interaction.deferred || interaction.replied) {
+          await interaction.followUp(response);
+        } else {
+          await interaction.reply(response);
+        }
+      } catch (replyError) {
+        console.error('Badge panel response failed:', replyError);
+      }
+    }
+
+    return;
+  }
+
+  if (
+    (interaction.isButton() || interaction.isModalSubmit()) &&
+    interaction.customId.startsWith('claim:')
+  ) {
+    try {
+      const {
+        handleClaimInteraction
+      } = require('./interactions/claimInteractions');
+
+      await handleClaimInteraction(interaction);
+    } catch (error) {
+      console.error('Claim interaction error:', error);
+
+      const response = {
+        content: 'There was an error processing this claim.',
+        flags: 64
+      };
+
+      try {
+        if (interaction.deferred || interaction.replied) {
+          await interaction.followUp(response);
+        } else {
+          await interaction.reply(response);
+        }
+      } catch (replyError) {
+        console.error('Claim error response failed:', replyError);
+      }
+    }
+
+    return;
+  }
+
   // Handle autocomplete
   if (interaction.isAutocomplete()) {
     const command = client.commands.get(interaction.commandName);
@@ -137,4 +183,47 @@ process.on('unhandledRejection', error => {
 });
 
 // Login
-client.login(config.token);
+async function startBot() {
+  const required = [
+    'token',
+    'clientId',
+    'guildId',
+    'mongoUri'
+  ];
+
+  const missing = required.filter(key => !config[key]);
+
+  if (missing.length) {
+    throw new Error(
+      `Missing required configuration: ${missing.join(', ')}`
+    );
+  }
+
+  if (!config.claimReviewChannelId) {
+    console.warn('[CONFIG] Claim review channel is not configured.');
+  }
+
+  await mongoose.connect(config.mongoUri);
+  console.log('[READY] Connected to MongoDB');
+
+  const BadgeClaim = require('./models/BadgeClaim');
+  const UserBadge = require('./models/UserBadge');
+
+  await BadgeClaim.createIndexes();
+  await UserBadge.createIndexes();
+
+  console.log('[READY] Badge ownership and claim indexes verified');
+
+  const {
+    recoverInterruptedClaims
+  } = require('./services/claimRecovery');
+
+  await recoverInterruptedClaims(config.guildId);
+
+  await client.login(config.token);
+}
+
+startBot().catch(error => {
+  console.error('[STARTUP FAILED]', error);
+  process.exit(1);
+});

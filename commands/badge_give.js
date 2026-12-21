@@ -1,3 +1,4 @@
+const { embedToPanel } = require('../utils/imagePanels');
 const {
   SlashCommandBuilder,
   EmbedBuilder,
@@ -8,7 +9,7 @@ const Badge = require('../models/Badge');
 const UserBadge = require('../models/UserBadge');
 const { isAdmin } = require('../utils/permissions');
 const { getBadgeImagePath } = require('../utils/fileHandler');
-const config = require('../config.json');
+const config = require('../utils/config');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -351,7 +352,7 @@ module.exports = {
       .setTimestamp();
 
     await interaction.editReply({
-      embeds: [summaryEmbed]
+      ...embedToPanel(summaryEmbed)
     });
 
     if (typeof global.gc === 'function') {

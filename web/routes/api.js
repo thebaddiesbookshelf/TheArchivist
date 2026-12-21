@@ -192,5 +192,50 @@ router.delete('/badges/:id', async (req, res) => {
   }
 });
 
+// Update claim eligibility without modifying badge artwork or metadata
+router.patch('/categories/:id/claimable', async (req, res) => {
+  try {
+    if (typeof req.body.claimable !== 'boolean') {
+      return res.status(400).json({ error: 'Invalid claimable value' });
+    }
+
+    const category = await Category.findByIdAndUpdate(
+      req.params.id,
+      { $set: { claimable: req.body.claimable } },
+      { new: true }
+    );
+
+    if (!category) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+
+    res.json(category);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.patch('/badges/:id/claimable', async (req, res) => {
+  try {
+    if (typeof req.body.claimable !== 'boolean') {
+      return res.status(400).json({ error: 'Invalid claimable value' });
+    }
+
+    const badge = await Badge.findByIdAndUpdate(
+      req.params.id,
+      { $set: { claimable: req.body.claimable } },
+      { new: true }
+    ).populate('category');
+
+    if (!badge) {
+      return res.status(404).json({ error: 'Badge not found' });
+    }
+
+    res.json(badge);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 module.exports = router;
 

@@ -1,10 +1,20 @@
-const config = require('../config.json');
+﻿const config = require('./config');
 
 function isAdmin(member) {
-  return (
-    member.roles.cache.has(config.adminRoleId) ||
-    member.roles.cache.has(config.teamRoleId) ||
-    member.permissions.has('Administrator')
+  if (!member) return false;
+
+  return Boolean(
+    member.permissions?.has('Administrator') ||
+
+    (
+      config.adminRoleId &&
+      member.roles?.cache?.has(config.adminRoleId)
+    ) ||
+
+    (
+      config.teamRoleId &&
+      member.roles?.cache?.has(config.teamRoleId)
+    )
   );
 }
 

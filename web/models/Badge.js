@@ -23,6 +23,10 @@ const badgeSchema = new mongoose.Schema({
     ref: 'Category',
     required: true
   },
+  claimable: {
+    type: Boolean,
+    default: true
+  },
   createdAt: {
     type: Date,
     default: Date.now

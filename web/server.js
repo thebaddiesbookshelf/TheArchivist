@@ -8,7 +8,7 @@ const config = require('./config');
 const app = express();
 const mongoose = require('mongoose');
 // Connect to MongoDB
-console.log(config.mongoUri)
+
 mongoose.connect(config.mongoUri)
   .then(() => console.log('✅ Connected to MongoDB'))
   .catch(err => console.error('❌ MongoDB connection error:', err));
