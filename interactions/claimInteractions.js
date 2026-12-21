@@ -189,7 +189,7 @@ async function handleViewReason(interaction) {
     return interaction.editReply(
       replyPanel(
         '♡ PRIVATE CLAIM DETAILS',
-        'Only the member who submitted this claim can view its denial reason.'
+        'Only the baddie who submitted this claim can view its denial reason.'
       )
     );
   }
@@ -394,7 +394,7 @@ async function handleClaimInteraction(interaction) {
     approving
       ? newlyAwarded
         ? 'The badge has been added to their library card.'
-        : 'The member already owned this badge. No duplicate was created.'
+        : 'The baddie already owned this badge. No duplicate was created.'
       : 'The denial reason has been recorded.'
   ];
 
