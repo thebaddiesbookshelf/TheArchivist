@@ -34,6 +34,7 @@ for (const file of commandFiles) {
 
 // Client ready event
 client.once('ready', async () => {
+  try { require("./services/tbbWebsiteSync").startTbbWebsiteSync(client); } catch { console.error("[TBB sync] Worker could not start; ordinary bot remains online."); }
   console.log(`✅ Bot is ready! Logged in as ${client.user.displayName}`);
   
   // Register slash commands
